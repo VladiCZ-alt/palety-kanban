@@ -7,6 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
 <style>
 :root {
   --bg: #F4F2ED; --surface: #FFFFFF; --surface2: #ECEAE4;
@@ -245,9 +247,10 @@ body { font-family: 'IBM Plex Sans', sans-serif; background: var(--bg); color: v
      LOGIN OVERLAY
 ══════════════════════════════════════════ -->
 <div class="login-overlay" id="login-overlay">
-  <div class="login-logo"><i class="ti ti-stack-2"></i></div>
-  <div class="login-title">Palety Kanban</div>
-  <div class="login-sub">Vyber svou roli a zadej PIN</div>
+  <div style="margin-bottom:24px;text-align:center">
+    <div style="font-family:'Arial Black',Arial,sans-serif;font-weight:900;font-size:36px;letter-spacing:2px;color:#1A1917">VERTIV</div>
+  </div>
+  <div class="login-sub" style="margin-bottom:28px">Palety Kanban · Vyber svou roli a zadej PIN</div>
 
   <div class="login-grid" id="role-grid">
     <div class="login-card" onclick="selectRole('elektro')" id="role-elektro">
@@ -312,8 +315,8 @@ body { font-family: 'IBM Plex Sans', sans-serif; background: var(--bg); color: v
 ══════════════════════════════════════════ -->
 <header class="app-header">
   <div class="app-logo">
-    <div class="logo-icon"><i class="ti ti-stack-2"></i></div>
-    Palety Kanban
+    <span style="font-family:'Arial Black',Arial,sans-serif;font-weight:900;font-size:18px;letter-spacing:2px;color:#1A1917">VERTIV</span>
+    <span style="font-size:11px;color:var(--text3);margin-left:8px;font-family:'IBM Plex Mono',monospace;border-left:1px solid var(--border);padding-left:8px">Palety Kanban</span>
   </div>
   <div style="display:flex;align-items:center;gap:10px">
     <div class="header-user">
@@ -468,11 +471,11 @@ body { font-family: 'IBM Plex Sans', sans-serif; background: var(--bg); color: v
 //  PIN CONFIG  –  změň si PINy tady
 // ══════════════════════════════════════════
 const PINS = {
-  elektro:  '1111',
-  expedice: '2222',
-  driver:   '3333',
-  account:  '4444',
-  history:  '0000'
+  elektro:  '3847',
+  expedice: '6219',
+  driver:   '7534',
+  account:  '9162',
+  history:  '4081'
 };
 
 const ROLE_LABELS = {
@@ -552,6 +555,7 @@ function doLogin() {
   applyRoleTabs();
   showScreen(currentRole);
   syncSelects();
+  maybeRegisterNotifications();
 }
 
 function logout() {
@@ -846,24 +850,266 @@ function renderAll() {
 }
 
 // ══════════════════════════════════════════
-//  PERSISTENCE
+//  FIREBASE CONFIG & MESSAGING
 // ══════════════════════════════════════════
-function saveData() {
-  try { localStorage.setItem('palety_kanban_v2', JSON.stringify({ orders, nextId, names: NAMES })); } catch(e) {}
-}
-function loadData() {
+const FB_CONFIG = {
+  apiKey: "AIzaSyAgMo4Pi5zghAuyPQ1d2VU7_XYQxRx6Prg",
+  authDomain: "kanban-aplikace.firebaseapp.com",
+  databaseURL: "https://kanban-aplikace-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "kanban-aplikace",
+  storageBucket: "kanban-aplikace.firebasestorage.app",
+  messagingSenderId: "350118666445",
+  appId: "1:350118666445:web:1c7b770abf3b367e52c984"
+};
+
+const VAPID_KEY = "BCQPAzdYRAaghmufDbL_Pcp7YJm8m8vcrkaNXMCaMQ9dck-RX5YBNsULNjK1LqJWvVGjsMFz5DSRX7s600xZLy4";
+
+firebase.initializeApp(FB_CONFIG);
+let messaging = null;
+try { messaging = firebase.messaging(); } catch(e) {}
+
+// Token řidiče uložený v Firebase aby mu šly posílat notifikace
+async function registerDriverNotifications() {
+  if (!messaging) return;
   try {
-    const raw = localStorage.getItem('palety_kanban_v2');
-    if (raw) {
-      const d = JSON.parse(raw);
-      orders = d.orders || []; nextId = d.nextId || 1;
-      if (d.names) Object.assign(NAMES, d.names);
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') { showToast('Notifikace zamítnuty', 'red'); return; }
+    const token = await messaging.getToken({ vapidKey: VAPID_KEY });
+    if (token) {
+      await fbSet('/fcm_tokens/driver', token);
+      showToast('Notifikace zapnuty ✓', 'green');
+      localStorage.setItem('notif_registered', '1');
     }
+  } catch(e) { console.log('FCM error:', e); }
+}
+
+// Foreground notifikace (když je appka otevřená)
+if (messaging) {
+  messaging.onMessage(payload => {
+    const { title, body } = payload.notification || {};
+    if (title) showToast(title + (body ? ': ' + body : ''), 'green');
+    // Zvuk
+    try { new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAA...').play(); } catch(e) {}
+  });
+}
+
+// Odeslat notifikaci řidiči přes Firebase Function (nebo přes REST)
+async function sendNotificationToDriver(title, body) {
+  try {
+    const tokenSnap = await fbGet('/fcm_tokens/driver');
+    if (!tokenSnap) return;
+    // Uložíme notifikaci do Firebase – Service Worker ji přečte
+    await fbPush('/pending_notifications', {
+      to: tokenSnap,
+      title, body,
+      sentAt: Date.now()
+    });
   } catch(e) {}
 }
 
+// Registrace Service Workeru
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/palety-kanban/firebase-messaging-sw.js')
+    .then(reg => console.log('SW registered:', reg.scope))
+    .catch(e => console.log('SW error:', e));
+}
+
+// Auto-registrace notifikací pro řidiče po přihlášení
+function maybeRegisterNotifications() {
+  if (currentRole === 'driver' && !localStorage.getItem('notif_registered')) {
+    setTimeout(registerDriverNotifications, 1500);
+  }
+}
+
+
+const FB_URL = 'https://kanban-aplikace-default-rtdb.europe-west1.firebasedatabase.app';
+
+function fbUrl(path) { return FB_URL + path + '.json'; }
+
+async function fbGet(path) {
+  try {
+    const r = await fetch(fbUrl(path));
+    return r.ok ? await r.json() : null;
+  } catch(e) { return null; }
+}
+
+async function fbSet(path, data) {
+  try {
+    await fetch(fbUrl(path), { method: 'PUT', body: JSON.stringify(data) });
+  } catch(e) {}
+}
+
+async function fbPush(path, data) {
+  try {
+    const r = await fetch(fbUrl(path), { method: 'POST', body: JSON.stringify(data) });
+    const j = await r.json();
+    return j.name; // Firebase key
+  } catch(e) { return null; }
+}
+
+async function fbUpdate(path, data) {
+  try {
+    await fetch(fbUrl(path), { method: 'PATCH', body: JSON.stringify(data) });
+  } catch(e) {}
+}
+
+// Realtime listener pomocí Server-Sent Events
+let sseSource = null;
+function startRealtimeSync() {
+  if (sseSource) sseSource.close();
+  sseSource = new EventSource(FB_URL + '/orders.json');
+  sseSource.addEventListener('put', e => {
+    const msg = JSON.parse(e.data);
+    if (msg.data === null) { orders = []; renderAll(); return; }
+    // Přijdou všechna data – přebudujeme pole
+    const raw = msg.data;
+    orders = Object.entries(raw).map(([fbKey, o]) => ({ ...o, fbKey }));
+    orders.sort((a, b) => b.orderedAt - a.orderedAt);
+    renderAll();
+  });
+  sseSource.addEventListener('patch', e => {
+    const msg = JSON.parse(e.data);
+    // Patch – aktualizujeme jen změněné záznamy
+    Object.entries(msg.data || {}).forEach(([fbKey, val]) => {
+      if (val === null) {
+        orders = orders.filter(o => o.fbKey !== fbKey);
+      } else {
+        const idx = orders.findIndex(o => o.fbKey === fbKey);
+        if (idx >= 0) orders[idx] = { ...orders[idx], ...val, fbKey };
+        else orders.push({ ...val, fbKey });
+      }
+    });
+    orders.sort((a, b) => b.orderedAt - a.orderedAt);
+    renderAll();
+  });
+  sseSource.onerror = () => {
+    // Při výpadku připojení zkusíme znovu za 5 sekund
+    setTimeout(startRealtimeSync, 5000);
+  };
+}
+
+// Indikátor připojení
+function setConnectionStatus(ok) {
+  const dot = document.querySelector('.header-user-dot');
+  if (dot) dot.style.background = ok ? 'var(--green)' : 'var(--red)';
+}
+
+async function saveData() {
+  // Uložit jména lokálně (jsou per-zařízení)
+  try { localStorage.setItem('palety_names', JSON.stringify(NAMES)); } catch(e) {}
+}
+
+async function loadData() {
+  // Načíst jména lokálně
+  try {
+    const n = localStorage.getItem('palety_names');
+    if (n) Object.assign(NAMES, JSON.parse(n));
+  } catch(e) {}
+  // Data přijdou přes SSE – jen zobrazíme loading
+  showConnectionStatus();
+}
+
+function showConnectionStatus() {
+  // Zobrazíme spinner dokud nepřijdou data
+  ['elektro-list','expedice-list','driver-list','account-list','history-list'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = '<div class="empty"><i class="ti ti-loader-2" style="animation:spin 1s linear infinite"></i><p>Načítám...</p></div>';
+  });
+}
+
+// Override akcí – zapisujeme přímo do Firebase
+async function createOrder() {
+  const who = document.getElementById('elektro-name').value;
+  if (!who) { showToast('Nejdříve vyber své jméno', 'red'); return; }
+  const o = {
+    id: Date.now(), item: '00809949000006', qty: 25,
+    workplace: 'Elektro montáž', status: 'Objednáno',
+    orderedAt: Date.now(), orderedBy: who,
+    deliveredAt: null, deliveredBy: null,
+    writtenAt: null, writtenBy: null, cancelledAt: null, cancelledBy: null
+  };
+  const key = await fbPush('/orders', o);
+  if (key) {
+    showToast('Objednávka vytvořena', 'green');
+    sendNotificationToDriver('🟡 Nová objednávka', 'Elektro montáž – 25 ks palet');
+  }
+  else showToast('Chyba připojení', 'red');
+}
+
+async function createOrderExpedice() {
+  const who = document.getElementById('expedice-name').value.trim();
+  const qty = parseInt(document.getElementById('expedice-qty').value) || 0;
+  if (!who) { showToast('Nejdříve zadej své jméno', 'red'); return; }
+  if (qty < 1) { showToast('Zadej počet palet', 'red'); return; }
+  const o = {
+    id: Date.now(), item: '00809949000006', qty,
+    workplace: 'Expedice', status: 'Objednáno',
+    orderedAt: Date.now(), orderedBy: who,
+    deliveredAt: null, deliveredBy: null,
+    writtenAt: null, writtenBy: null, cancelledAt: null, cancelledBy: null
+  };
+  const key = await fbPush('/orders', o);
+  if (key) {
+    showToast('Objednávka – ' + qty + ' ks vytvořena', 'green');
+    sendNotificationToDriver('🟡 Nová objednávka', 'Expedice – ' + qty + ' ks palet');
+  }
+  else showToast('Chyba připojení', 'red');
+}
+
+async function cancelOrder(id) {
+  openModal('Zrušit objednávku?', 'Objednávka bude označena jako Zrušeno.', async () => {
+    const o = orders.find(x => x.id === id);
+    if (!o || !o.fbKey) return;
+    await fbUpdate('/orders/' + o.fbKey, { status: 'Zrušeno', cancelledAt: Date.now(), cancelledBy: NAMES[currentRole] || currentRole });
+    showToast('Objednávka zrušena', 'red');
+  });
+}
+
+async function deliver(id) {
+  const who = document.getElementById('driver-name').value;
+  if (!who) { showToast('Nejdříve vyber své jméno', 'red'); return; }
+  const o = orders.find(x => x.id === id);
+  if (!o || !o.fbKey) return;
+  await fbUpdate('/orders/' + o.fbKey, { status: 'Dovezeno', deliveredAt: Date.now(), deliveredBy: who });
+  showToast('Dovezeno potvrzeno', 'green');
+}
+
+async function undoDeliver(id) {
+  openModal('Vrátit doručení?', 'Objednávka se vrátí do stavu Objednáno.', async () => {
+    const o = orders.find(x => x.id === id);
+    if (!o || !o.fbKey) return;
+    await fbUpdate('/orders/' + o.fbKey, { status: 'Objednáno', deliveredAt: null, deliveredBy: null });
+    showToast('Doručení vráceno zpět', 'blue');
+  }, 'blue');
+}
+
+async function writeOff(id) {
+  const who = document.getElementById('account-name').value;
+  if (!who) { showToast('Nejdříve vyber své jméno', 'red'); return; }
+  const o = orders.find(x => x.id === id);
+  if (!o || !o.fbKey) return;
+  await fbUpdate('/orders/' + o.fbKey, { status: 'Odepsáno', writtenAt: Date.now(), writtenBy: who });
+  showToast('Odepsáno potvrzeno', 'green');
+}
+
+async function undoWriteOff(id) {
+  openModal('Vrátit odpis?', 'Objednávka se vrátí do stavu Dovezeno.', async () => {
+    const o = orders.find(x => x.id === id);
+    if (!o || !o.fbKey) return;
+    await fbUpdate('/orders/' + o.fbKey, { status: 'Dovezeno', writtenAt: null, writtenBy: null });
+    showToast('Odpis vrácen zpět', 'blue');
+  }, 'blue');
+}
+
+// Spin animace pro loading
+const style = document.createElement('style');
+style.textContent = '@keyframes spin { to { transform: rotate(360deg); } }';
+document.head.appendChild(style);
+
 loadData();
 syncPresets();
+startRealtimeSync();
+
 </script>
 </body>
 </html>
