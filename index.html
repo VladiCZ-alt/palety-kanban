@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Palety – Kanban objednávkový systém</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<style>
+:root {
+  --bg: #F4F2ED; --surface: #FFFFFF; --surface2: #ECEAE4;
+  --border: #D8D5CC; --border2: #C5C2B8;
+  --text: #1A1917; --text2: #6B6860; --text3: #9C9A93;
+  --green: #1D9E75; --green-dark: #0F6E56; --green-bg: #E1F5EE; --green-text: #0F6E56;
+  --blue: #185FA5; --blue-bg: #E6F1FB; --blue-text: #0C447C;
+  --amber: #BA7517; --amber-bg: #FAEEDA; --amber-text: #854F0B;
+  --gray-bg: #ECEAE4; --gray-text: #444441;
+  --red: #A32D2D; --red-bg: #FCEBEB; --red-text: #791F1F;
+  --purple: #6B3FA0; --purple-bg: #F0EAF9; --purple-text: #4A2070;
+  --radius: 10px; --radius-sm: 6px;
+  --shadow: 0 1px 3px rgba(0,0,0,.08), 0 0 0 0.5px rgba(0,0,0,.06);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'IBM Plex Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; }
+
+/* ── LOGIN SCREEN ── */
+.login-overlay {
+  position: fixed; inset: 0; background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 500; padding: 20px;
+  flex-direction: column;
+}
+.login-overlay.hidden { display: none; }
+.login-logo {
+  width: 56px; height: 56px; background: var(--green); border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 28px; margin: 0 auto 12px;
+}
+.login-title { font-size: 22px; font-weight: 600; text-align: center; margin-bottom: 4px; }
+.login-sub { font-size: 14px; color: var(--text3); text-align: center; margin-bottom: 32px; }
+.login-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 420px; }
+.login-card {
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: var(--radius); padding: 18px 14px;
+  cursor: pointer; text-align: center; transition: border-color .15s, box-shadow .15s;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.login-card:hover { border-color: var(--border2); box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.login-card.selected { border-color: var(--green); box-shadow: 0 0 0 3px rgba(29,158,117,.15); }
+.login-card-icon {
+  width: 44px; height: 44px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; color: #fff;
+}
+.login-card-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.login-card-role { font-size: 11px; color: var(--text3); }
+
+.login-pin-area { width: 100%; max-width: 420px; margin-top: 20px; }
+.login-pin-label { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text3); margin-bottom: 8px; }
+.pin-dots { display: flex; gap: 10px; justify-content: center; margin-bottom: 16px; }
+.pin-dot {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--border2); background: transparent;
+  transition: background .1s, border-color .1s;
+}
+.pin-dot.filled { background: var(--green); border-color: var(--green); }
+.pin-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pin-key {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 16px 8px;
+  font-size: 20px; font-weight: 500; cursor: pointer;
+  font-family: 'IBM Plex Mono', monospace;
+  transition: background .1s; text-align: center; user-select: none;
+}
+.pin-key:active { background: var(--surface2); }
+.pin-key.del { font-size: 16px; color: var(--text3); }
+.pin-key.empty { background: transparent; border-color: transparent; cursor: default; }
+.login-btn {
+  width: 100%; padding: 14px; background: var(--green); color: #fff;
+  border: none; border-radius: var(--radius); font-size: 16px; font-weight: 600;
+  cursor: pointer; margin-top: 12px; transition: background .15s;
+  font-family: 'IBM Plex Sans', sans-serif;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.login-btn:hover { background: var(--green-dark); }
+.login-btn:disabled { background: var(--border2); cursor: not-allowed; }
+.login-error { color: var(--red); font-size: 13px; text-align: center; margin-top: 8px; min-height: 18px; }
+
+/* ── HEADER ── */
+.app-header {
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 100;
+}
+.app-logo { display: flex; align-items: center; gap: 10px; font-family: 'IBM Plex Mono', monospace; font-weight: 500; font-size: 14px; }
+.logo-icon { width: 32px; height: 32px; background: var(--green); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 18px; }
+.header-user { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text2); }
+.header-user-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+.logout-btn { background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 5px 10px; font-size: 12px; cursor: pointer; color: var(--text3); font-family: 'IBM Plex Sans', sans-serif; transition: all .1s; }
+.logout-btn:hover { background: var(--surface2); color: var(--text2); }
+
+/* ── NAV ── */
+.nav-tabs { background: var(--surface); border-bottom: 1px solid var(--border); display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.nav-tabs::-webkit-scrollbar { display: none; }
+.nav-tab { flex: 1; min-width: 70px; padding: 10px 6px 8px; border: none; background: transparent; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 500; color: var(--text3); border-bottom: 2px solid transparent; transition: color .15s, border-color .15s; position: relative; white-space: nowrap; }
+.nav-tab i { font-size: 20px; }
+.nav-tab.active { color: var(--green); border-bottom-color: var(--green); }
+.nav-tab .tab-badge { position: absolute; top: 6px; right: calc(50% - 22px); background: var(--red); color: #fff; font-size: 10px; font-weight: 600; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 4px; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; }
+
+/* ── MAIN ── */
+.main { padding: 16px; max-width: 680px; margin: 0 auto; }
+.screen { display: none; }
+.screen.active { display: block; }
+
+/* ── ORDER BUTTON ── */
+.order-hero { background: var(--green); border-radius: var(--radius); padding: 22px 18px; display: flex; align-items: center; justify-content: center; gap: 14px; cursor: pointer; border: none; width: 100%; margin-bottom: 16px; transition: background .15s, transform .1s; box-shadow: 0 2px 8px rgba(29,158,117,.25); }
+.order-hero:active { background: var(--green-dark); transform: scale(.99); }
+.order-hero-icon { width: 48px; height: 48px; background: rgba(255,255,255,.2); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 26px; color: #fff; flex-shrink: 0; }
+.order-hero-text { text-align: left; }
+.order-hero-title { font-size: 18px; font-weight: 600; color: #fff; line-height: 1.2; }
+.order-hero-sub { font-size: 12px; color: rgba(255,255,255,.75); margin-top: 2px; font-family: 'IBM Plex Mono', monospace; }
+
+/* ── USER SELECTOR CARD ── */
+.user-selector {
+  background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 14px 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+}
+.user-selector i { font-size: 20px; color: var(--text3); flex-shrink: 0; }
+.user-selector-inner { flex: 1; }
+.user-selector-label { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text3); margin-bottom: 5px; }
+.user-selector select, .user-selector input {
+  width: 100%; border: none; background: transparent; font-size: 15px;
+  font-family: 'IBM Plex Sans', sans-serif; color: var(--text); outline: none;
+  padding: 0; cursor: pointer; appearance: none;
+}
+.user-selector input { cursor: text; }
+
+/* ── EXPEDICE QTY ── */
+.expedice-form { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 16px; }
+.expedice-form-title { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 12px; }
+.qty-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.qty-btn { width: 42px; height: 42px; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: var(--surface2); font-size: 22px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text2); flex-shrink: 0; transition: background .1s; font-family: 'IBM Plex Mono', monospace; line-height: 1; }
+.qty-btn:hover { background: var(--border); }
+.qty-input { flex: 1; text-align: center; font-size: 24px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 8px 4px; color: var(--text); background: transparent; outline: none; }
+.qty-input:focus { border-color: var(--blue); }
+.qty-presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.qty-preset { padding: 6px 12px; border: 1px solid var(--border); border-radius: 20px; background: transparent; font-size: 12px; cursor: pointer; font-family: 'IBM Plex Mono', monospace; color: var(--text2); transition: all .1s; }
+.qty-preset:hover { background: var(--surface2); }
+.qty-preset.active { background: var(--blue-bg); border-color: var(--blue); color: var(--blue-text); font-weight: 600; }
+.expedice-order-btn { width: 100%; padding: 13px; background: var(--blue); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s; font-family: 'IBM Plex Sans', sans-serif; }
+.expedice-order-btn:hover { background: var(--blue-text); }
+
+/* ── SECTION ── */
+.section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.section-title { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text3); }
+
+/* ── CARD ── */
+.order-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 10px; overflow: hidden; transition: box-shadow .15s; }
+.order-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.1), 0 0 0 0.5px rgba(0,0,0,.08); }
+.card-body { padding: 14px 16px; }
+.card-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
+.card-id { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--text3); margin-bottom: 2px; }
+.card-workplace { font-size: 16px; font-weight: 600; color: var(--text); line-height: 1.2; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px; white-space: nowrap; font-family: 'IBM Plex Mono', monospace; flex-shrink: 0; }
+.badge i { font-size: 13px; }
+.badge-ordered { background: var(--amber-bg); color: var(--amber-text); }
+.badge-delivered { background: var(--blue-bg); color: var(--blue-text); }
+.badge-written { background: var(--gray-bg); color: var(--gray-text); }
+.badge-cancelled { background: var(--red-bg); color: var(--red-text); }
+.card-meta { display: flex; flex-direction: column; gap: 5px; }
+.meta-row { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text2); }
+.meta-row i { font-size: 15px; color: var(--text3); flex-shrink: 0; }
+.meta-label { color: var(--text3); min-width: 80px; font-size: 12px; }
+.item-code { font-family: 'IBM Plex Mono', monospace; font-size: 12px; background: var(--gray-bg); padding: 1px 6px; border-radius: 4px; color: var(--text); }
+.qty-pill { font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 13px; color: var(--green-text); background: var(--green-bg); padding: 2px 8px; border-radius: 4px; }
+.card-actions { border-top: 1px solid var(--border); display: flex; }
+.card-action-btn { flex: 1; padding: 12px 8px; border: none; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text2); transition: background .1s, color .1s; border-right: 1px solid var(--border); }
+.card-action-btn:last-child { border-right: none; }
+.card-action-btn:hover { background: var(--surface2); }
+.card-action-btn i { font-size: 17px; }
+.btn-primary { color: var(--blue); }
+.btn-primary:hover { background: var(--blue-bg) !important; color: var(--blue-text); }
+.btn-success { color: var(--green); }
+.btn-success:hover { background: var(--green-bg) !important; color: var(--green-text); }
+.btn-danger { color: var(--red); }
+.btn-danger:hover { background: var(--red-bg) !important; color: var(--red-text); }
+.btn-warn { color: var(--amber); }
+.btn-warn:hover { background: var(--amber-bg) !important; color: var(--amber-text); }
+.btn-full { flex: none; width: 100%; padding: 13px; border: none; border-top: 1px solid var(--border); background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 600; transition: background .1s; font-family: 'IBM Plex Sans', sans-serif; }
+.btn-full-blue { color: var(--blue); }
+.btn-full-blue:hover { background: var(--blue-bg); }
+.btn-full-green { color: var(--green); }
+.btn-full-green:hover { background: var(--green-bg); }
+
+/* ── STATS ── */
+.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+.stat-card { background: var(--surface); border-radius: var(--radius); padding: 12px; box-shadow: var(--shadow); text-align: center; }
+.stat-num { font-family: 'IBM Plex Mono', monospace; font-size: 24px; font-weight: 500; color: var(--text); line-height: 1; }
+.stat-label { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+/* ── FILTER ── */
+.filter-bar { display: flex; gap: 8px; margin-bottom: 14px; }
+.filter-bar select { flex: 1; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); font-size: 13px; font-family: 'IBM Plex Sans', sans-serif; color: var(--text); cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B6860' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
+
+/* ── EMPTY ── */
+.empty { text-align: center; padding: 48px 20px; color: var(--text3); }
+.empty i { font-size: 44px; display: block; margin-bottom: 10px; opacity: .4; }
+.empty p { font-size: 14px; }
+
+/* ── TOAST ── */
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--text); color: #fff; padding: 12px 18px; border-radius: 100px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; z-index: 999; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; white-space: nowrap; max-width: 90vw; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast i { font-size: 18px; }
+.toast.toast-green { background: var(--green); }
+.toast.toast-blue { background: var(--blue); }
+.toast.toast-red { background: var(--red); }
+
+/* ── MODAL ── */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; justify-content: center; z-index: 200; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.modal-overlay.show { opacity: 1; pointer-events: all; }
+.modal-sheet { background: var(--surface); border-radius: var(--radius) var(--radius) 0 0; padding: 24px 20px 32px; width: 100%; max-width: 480px; transform: translateY(30px); transition: transform .25s; }
+.modal-overlay.show .modal-sheet { transform: translateY(0); }
+.modal-title { font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+.modal-desc { font-size: 14px; color: var(--text2); margin-bottom: 20px; line-height: 1.5; }
+.modal-actions { display: flex; gap: 10px; }
+.modal-btn { flex: 1; padding: 13px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .1s; font-family: 'IBM Plex Sans', sans-serif; }
+.modal-btn-cancel { color: var(--text2); }
+.modal-btn-cancel:hover { background: var(--surface2); }
+.modal-btn-confirm { color: #fff; background: var(--red); border-color: var(--red); }
+.modal-btn-confirm:hover { background: #8c2626; }
+.modal-btn-confirm.blue { background: var(--blue); border-color: var(--blue); }
+.modal-btn-confirm.blue:hover { background: #0c447c; }
+
+@media (max-width: 400px) {
+  .login-grid { grid-template-columns: 1fr 1fr; }
+  .stats-grid { gap: 6px; }
+  .stat-num { font-size: 20px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     LOGIN OVERLAY
+══════════════════════════════════════════ -->
+<div class="login-overlay" id="login-overlay">
+  <div class="login-logo"><i class="ti ti-stack-2"></i></div>
+  <div class="login-title">Palety Kanban</div>
+  <div class="login-sub">Vyber svou roli a zadej PIN</div>
+
+  <div class="login-grid" id="role-grid">
+    <div class="login-card" onclick="selectRole('elektro')" id="role-elektro">
+      <div class="login-card-icon" style="background:#1D9E75"><i class="ti ti-bolt"></i></div>
+      <div class="login-card-name">Elektro montáž</div>
+      <div class="login-card-role">Objednávání</div>
+    </div>
+    <div class="login-card" onclick="selectRole('expedice')" id="role-expedice">
+      <div class="login-card-icon" style="background:#185FA5"><i class="ti ti-package"></i></div>
+      <div class="login-card-name">Expedice</div>
+      <div class="login-card-role">Objednávání</div>
+    </div>
+    <div class="login-card" onclick="selectRole('driver')" id="role-driver">
+      <div class="login-card-icon" style="background:#BA7517"><i class="ti ti-truck"></i></div>
+      <div class="login-card-name">Řidič</div>
+      <div class="login-card-role">Doručení</div>
+    </div>
+    <div class="login-card" onclick="selectRole('account')" id="role-account">
+      <div class="login-card-icon" style="background:#6B3FA0"><i class="ti ti-receipt"></i></div>
+      <div class="login-card-name">Účetní</div>
+      <div class="login-card-role">Odpis skladu</div>
+    </div>
+    <div class="login-card" onclick="selectRole('history')" id="role-history" style="grid-column: span 2">
+      <div class="login-card-icon" style="background:#444441"><i class="ti ti-history"></i></div>
+      <div class="login-card-name">Historie</div>
+      <div class="login-card-role">Přehled objednávek</div>
+    </div>
+  </div>
+
+  <div class="login-pin-area" id="pin-area" style="display:none">
+    <div class="login-pin-label" id="pin-role-label">PIN pro roli</div>
+    <div class="pin-dots" id="pin-dots">
+      <div class="pin-dot" id="dot0"></div>
+      <div class="pin-dot" id="dot1"></div>
+      <div class="pin-dot" id="dot2"></div>
+      <div class="pin-dot" id="dot3"></div>
+    </div>
+    <div class="pin-keypad">
+      <button class="pin-key" onclick="pinKey('1')">1</button>
+      <button class="pin-key" onclick="pinKey('2')">2</button>
+      <button class="pin-key" onclick="pinKey('3')">3</button>
+      <button class="pin-key" onclick="pinKey('4')">4</button>
+      <button class="pin-key" onclick="pinKey('5')">5</button>
+      <button class="pin-key" onclick="pinKey('6')">6</button>
+      <button class="pin-key" onclick="pinKey('7')">7</button>
+      <button class="pin-key" onclick="pinKey('8')">8</button>
+      <button class="pin-key" onclick="pinKey('9')">9</button>
+      <button class="pin-key empty"></button>
+      <button class="pin-key" onclick="pinKey('0')">0</button>
+      <button class="pin-key del" onclick="pinDel()"><i class="ti ti-backspace"></i></button>
+    </div>
+    <div class="login-error" id="pin-error"></div>
+    <button class="login-btn" id="login-btn" onclick="doLogin()" disabled>
+      <i class="ti ti-login"></i> Přihlásit se
+    </button>
+    <button onclick="backToRoles()" style="width:100%;margin-top:8px;background:none;border:none;color:var(--text3);font-size:13px;cursor:pointer;padding:6px;font-family:'IBM Plex Sans',sans-serif;">← Zpět na výběr role</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     APP
+══════════════════════════════════════════ -->
+<header class="app-header">
+  <div class="app-logo">
+    <div class="logo-icon"><i class="ti ti-stack-2"></i></div>
+    Palety Kanban
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <div class="header-user">
+      <div class="header-user-dot"></div>
+      <span id="header-username">–</span>
+    </div>
+    <button class="logout-btn" onclick="logout()"><i class="ti ti-logout" style="font-size:13px"></i> Odhlásit</button>
+  </div>
+</header>
+
+<nav class="nav-tabs" id="nav-tabs">
+  <button class="nav-tab" onclick="showScreen('elektro')" id="nav-elektro"><i class="ti ti-bolt"></i>Elektro montáž</button>
+  <button class="nav-tab" onclick="showScreen('expedice')" id="nav-expedice"><i class="ti ti-package"></i>Expedice</button>
+  <button class="nav-tab" onclick="showScreen('driver')" id="nav-driver"><i class="ti ti-truck"></i>Řidič<span class="tab-badge" id="badge-driver" style="display:none">0</span></button>
+  <button class="nav-tab" onclick="showScreen('account')" id="nav-account"><i class="ti ti-receipt"></i>Účetní<span class="tab-badge" id="badge-account" style="display:none">0</span></button>
+  <button class="nav-tab" onclick="showScreen('history')" id="nav-history"><i class="ti ti-history"></i>Historie</button>
+</nav>
+
+<main class="main">
+
+  <!-- ELEKTRO MONTÁŽ -->
+  <div class="screen" id="screen-elektro">
+    <div class="user-selector" style="margin-bottom:16px">
+      <i class="ti ti-user"></i>
+      <div class="user-selector-inner">
+        <div class="user-selector-label">Objednává</div>
+        <select id="elektro-name" onchange="updateName('elektro',this.value)" style="width:100%;border:none;background:transparent;font-size:15px;font-family:'IBM Plex Sans',sans-serif;color:var(--text);outline:none;padding:0;cursor:pointer;appearance:none">
+          <option value="">– vyber jméno –</option>
+          <option value="Matějková">Matějková</option>
+          <option value="Fiala">Fiala</option>
+        </select>
+      </div>
+      <i class="ti ti-chevron-down" style="font-size:16px;color:var(--text3);flex-shrink:0"></i>
+    </div>
+    <button class="order-hero" onclick="createOrder()">
+      <div class="order-hero-icon"><i class="ti ti-stack-2"></i></div>
+      <div class="order-hero-text">
+        <div class="order-hero-title">Objednat štos palet – 25 ks</div>
+        <div class="order-hero-sub">00809949000006 · Elektro montáž</div>
+      </div>
+    </button>
+    <div class="section-header"><span class="section-title">Moje objednávky</span></div>
+    <div id="elektro-list"></div>
+  </div>
+
+  <!-- EXPEDICE -->
+  <div class="screen" id="screen-expedice">
+    <div class="user-selector" style="margin-bottom:16px">
+      <i class="ti ti-user"></i>
+      <div class="user-selector-inner">
+        <div class="user-selector-label">Objednává</div>
+        <input type="text" id="expedice-name" placeholder="Zadej jméno..." oninput="updateName('expedice',this.value)" style="width:100%;border:none;background:transparent;font-size:15px;font-family:'IBM Plex Sans',sans-serif;color:var(--text);outline:none;padding:0">
+      </div>
+    </div>
+    <div class="expedice-form">
+      <div class="expedice-form-title">Počet palet k objednání</div>
+      <div class="qty-row">
+        <button class="qty-btn" onclick="changeQty(-1)">−</button>
+        <input class="qty-input" type="number" id="expedice-qty" value="" min="1" max="999" placeholder="0" oninput="syncPresets()">
+        <button class="qty-btn" onclick="changeQty(1)">+</button>
+      </div>
+      <div class="qty-presets">
+        <button class="qty-preset" onclick="setQty(10)">10 ks</button>
+        <button class="qty-preset" onclick="setQty(25)">25 ks</button>
+        <button class="qty-preset" onclick="setQty(50)">50 ks</button>
+        <button class="qty-preset" onclick="setQty(100)">100 ks</button>
+      </div>
+      <button class="expedice-order-btn" onclick="createOrderExpedice()">
+        <i class="ti ti-package"></i> Objednat palety
+      </button>
+    </div>
+    <div class="section-header"><span class="section-title">Moje objednávky</span></div>
+    <div id="expedice-list"></div>
+  </div>
+
+  <!-- ŘIDIČ -->
+  <div class="screen" id="screen-driver">
+    <div class="user-selector">
+      <i class="ti ti-user"></i>
+      <div class="user-selector-inner">
+        <div class="user-selector-label">Přihlášen jako</div>
+        <select id="driver-name" onchange="updateName('driver',this.value)" style="width:100%;border:none;background:transparent;font-size:15px;font-family:'IBM Plex Sans',sans-serif;color:var(--text);outline:none;padding:0;cursor:pointer;appearance:none">
+          <option value="">– vyber jméno –</option>
+          <option value="Plevka">Plevka</option>
+          <option value="Maňoušek">Maňoušek</option>
+        </select>
+      </div>
+      <i class="ti ti-chevron-down" style="font-size:16px;color:var(--text3);flex-shrink:0"></i>
+    </div>
+    <div style="height:14px"></div>
+    <div class="section-header"><span class="section-title">Čeká na dovezení</span></div>
+    <div id="driver-list"></div>
+  </div>
+
+  <!-- ÚČETNÍ -->
+  <div class="screen" id="screen-account">
+    <div class="user-selector">
+      <i class="ti ti-user"></i>
+      <div class="user-selector-inner">
+        <div class="user-selector-label">Přihlášena jako</div>
+        <select id="account-name" onchange="updateName('account',this.value)" style="width:100%;border:none;background:transparent;font-size:15px;font-family:'IBM Plex Sans',sans-serif;color:var(--text);outline:none;padding:0;cursor:pointer;appearance:none">
+          <option value="">– vyber jméno –</option>
+          <option value="Rolencová">Rolencová</option>
+          <option value="Chvalová">Chvalová</option>
+          <option value="Koutová">Koutová</option>
+        </select>
+      </div>
+      <i class="ti ti-chevron-down" style="font-size:16px;color:var(--text3);flex-shrink:0"></i>
+    </div>
+    <div style="height:14px"></div>
+    <div class="section-header"><span class="section-title">Dovezeno – čeká na odpis</span></div>
+    <div id="account-list"></div>
+  </div>
+
+  <!-- HISTORIE -->
+  <div class="screen" id="screen-history">
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-num" id="stat-total">0</div><div class="stat-label">Objednávek</div></div>
+      <div class="stat-card"><div class="stat-num" id="stat-pallets">0</div><div class="stat-label">Palet celkem</div></div>
+      <div class="stat-card"><div class="stat-num" id="stat-done">0</div><div class="stat-label">Odepsáno</div></div>
+    </div>
+    <div class="filter-bar">
+      <select id="filter-status" onchange="renderHistory()">
+        <option value="">Všechny stavy</option>
+        <option value="Objednáno">Objednáno</option>
+        <option value="Dovezeno">Dovezeno</option>
+        <option value="Odepsáno">Odepsáno</option>
+        <option value="Zrušeno">Zrušeno</option>
+      </select>
+    </div>
+    <div id="history-list"></div>
+  </div>
+
+</main>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal" onclick="closeModal(event)">
+  <div class="modal-sheet">
+    <div class="modal-title" id="modal-title">Potvrdit akci</div>
+    <div class="modal-desc" id="modal-desc">Opravdu chcete provést tuto akci?</div>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-cancel" onclick="closeModalDirect()">Zrušit</button>
+      <button class="modal-btn modal-btn-confirm" id="modal-confirm-btn" onclick="confirmModal()">Potvrdit</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><i class="ti ti-check" id="toast-icon"></i><span id="toast-msg"></span></div>
+
+<script>
+// ══════════════════════════════════════════
+//  PIN CONFIG  –  změň si PINy tady
+// ══════════════════════════════════════════
+const PINS = {
+  elektro:  '1111',
+  expedice: '2222',
+  driver:   '3333',
+  account:  '4444',
+  history:  '0000'
+};
+
+const ROLE_LABELS = {
+  elektro:  'Elektro montáž',
+  expedice: 'Expedice',
+  driver:   'Řidič',
+  account:  'Účetní',
+  history:  'Historie'
+};
+
+// ══════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════
+let orders = [];
+let nextId = 1;
+let pendingAction = null;
+let currentRole = null;
+let pinBuffer = '';
+let selectedLoginRole = null;
+
+const NAMES = { elektro: '', expedice: '', driver: '', account: '' };
+
+// ══════════════════════════════════════════
+//  LOGIN
+// ══════════════════════════════════════════
+function selectRole(role) {
+  selectedLoginRole = role;
+  document.querySelectorAll('.login-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('role-' + role).classList.add('selected');
+  document.getElementById('role-grid').style.display = 'none';
+  document.getElementById('pin-area').style.display = 'block';
+  document.getElementById('pin-role-label').textContent = 'PIN pro: ' + ROLE_LABELS[role];
+  pinBuffer = '';
+  updatePinDots();
+  document.getElementById('pin-error').textContent = '';
+  document.getElementById('login-btn').disabled = true;
+}
+
+function backToRoles() {
+  document.getElementById('role-grid').style.display = 'grid';
+  document.getElementById('pin-area').style.display = 'none';
+  selectedLoginRole = null;
+  pinBuffer = '';
+}
+
+function pinKey(k) {
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += k;
+  updatePinDots();
+  document.getElementById('login-btn').disabled = pinBuffer.length < 4;
+  document.getElementById('pin-error').textContent = '';
+}
+
+function pinDel() {
+  pinBuffer = pinBuffer.slice(0, -1);
+  updatePinDots();
+  document.getElementById('login-btn').disabled = pinBuffer.length < 4;
+}
+
+function updatePinDots() {
+  for (let i = 0; i < 4; i++) {
+    document.getElementById('dot' + i).classList.toggle('filled', i < pinBuffer.length);
+  }
+}
+
+function doLogin() {
+  if (pinBuffer !== PINS[selectedLoginRole]) {
+    document.getElementById('pin-error').textContent = 'Nesprávný PIN, zkus to znovu.';
+    pinBuffer = '';
+    updatePinDots();
+    document.getElementById('login-btn').disabled = true;
+    return;
+  }
+  currentRole = selectedLoginRole;
+  document.getElementById('login-overlay').classList.add('hidden');
+  document.getElementById('header-username').textContent = ROLE_LABELS[currentRole];
+  applyRoleTabs();
+  showScreen(currentRole);
+  syncSelects();
+}
+
+function logout() {
+  currentRole = null;
+  selectedLoginRole = null;
+  pinBuffer = '';
+  applyRoleTabs();
+  document.getElementById('login-overlay').classList.remove('hidden');
+  backToRoles();
+}
+
+// ══════════════════════════════════════════
+//  NAVIGATION  – každá role vidí pouze své záložky
+// ══════════════════════════════════════════
+const ROLE_TABS = {
+  elektro:  ['elektro'],
+  expedice: ['expedice'],
+  driver:   ['driver'],
+  account:  ['account'],
+  history:  ['history']
+};
+
+function applyRoleTabs() {
+  const allowed = currentRole ? ROLE_TABS[currentRole] : [];
+  document.querySelectorAll('.nav-tab').forEach(btn => {
+    const key = btn.id.replace('nav-', '');
+    btn.style.display = allowed.includes(key) ? '' : 'none';
+  });
+}
+
+function showScreen(name) {
+  if (currentRole && !ROLE_TABS[currentRole].includes(name)) return;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  const sc = document.getElementById('screen-' + name);
+  const nb = document.getElementById('nav-' + name);
+  if (sc) sc.classList.add('active');
+  if (nb) nb.classList.add('active');
+  renderAll();
+}
+
+// ══════════════════════════════════════════
+//  NAMES
+// ══════════════════════════════════════════
+function updateName(role, val) {
+  NAMES[role] = val;
+  saveData();
+}
+
+function syncSelects() {
+  const maps = { elektro: 'elektro-name', expedice: 'expedice-name', driver: 'driver-name', account: 'account-name' };
+  for (const [role, id] of Object.entries(maps)) {
+    const el = document.getElementById(id);
+    if (el && NAMES[role]) el.value = NAMES[role];
+  }
+}
+
+// ══════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════
+let toastTimer;
+function showToast(msg, type = 'green') {
+  clearTimeout(toastTimer);
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  document.getElementById('toast-icon').className = type === 'red' ? 'ti ti-x' : type === 'blue' ? 'ti ti-arrow-back-up' : 'ti ti-check';
+  t.className = 'toast toast-' + type + ' show';
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ══════════════════════════════════════════
+//  MODAL
+// ══════════════════════════════════════════
+function openModal(title, desc, onConfirm, btnClass = '') {
+  pendingAction = onConfirm;
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-desc').textContent = desc;
+  document.getElementById('modal-confirm-btn').className = 'modal-btn modal-btn-confirm ' + btnClass;
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal(e) { if (e.target === document.getElementById('modal')) closeModalDirect(); }
+function closeModalDirect() { document.getElementById('modal').classList.remove('show'); pendingAction = null; }
+function confirmModal() { if (pendingAction) pendingAction(); closeModalDirect(); }
+
+// ══════════════════════════════════════════
+//  EXPEDICE QTY
+// ══════════════════════════════════════════
+function changeQty(delta) {
+  const inp = document.getElementById('expedice-qty');
+  let v = parseInt(inp.value) || 0;
+  v = Math.max(1, Math.min(999, v + delta));
+  inp.value = v;
+  syncPresets();
+}
+function setQty(n) {
+  document.getElementById('expedice-qty').value = n;
+  syncPresets();
+}
+function syncPresets() {
+  const v = parseInt(document.getElementById('expedice-qty').value) || 0;
+  document.querySelectorAll('.qty-preset').forEach(b => {
+    b.classList.toggle('active', parseInt(b.textContent) === v);
+  });
+}
+
+// ══════════════════════════════════════════
+//  ORDERS
+// ══════════════════════════════════════════
+function createOrder() {
+  const who = document.getElementById('elektro-name').value;
+  if (!who) { showToast('Nejdříve vyber své jméno', 'red'); return; }
+  const o = {
+    id: nextId++, item: '00809949000006', qty: 25,
+    workplace: 'Elektro montáž', status: 'Objednáno',
+    orderedAt: Date.now(), orderedBy: who,
+    deliveredAt: null, deliveredBy: null,
+    writtenAt: null, writtenBy: null, cancelledAt: null, cancelledBy: null
+  };
+  orders.unshift(o); saveData(); renderAll();
+  showToast('Objednávka #' + o.id + ' vytvořena', 'green');
+}
+
+function createOrderExpedice() {
+  const who = document.getElementById('expedice-name').value.trim();
+  const qty = parseInt(document.getElementById('expedice-qty').value) || 0;
+  if (!who) { showToast('Nejdříve zadej své jméno', 'red'); return; }
+  if (qty < 1) { showToast('Zadej počet palet', 'red'); return; }
+  const o = {
+    id: nextId++, item: '00809949000006', qty,
+    workplace: 'Expedice', status: 'Objednáno',
+    orderedAt: Date.now(), orderedBy: who,
+    deliveredAt: null, deliveredBy: null,
+    writtenAt: null, writtenBy: null, cancelledAt: null, cancelledBy: null
+  };
+  orders.unshift(o); saveData(); renderAll();
+  showToast('Objednávka #' + o.id + ' – ' + qty + ' ks', 'green');
+}
+
+function cancelOrder(id) {
+  openModal('Zrušit objednávku?', 'Objednávka #' + id + ' bude označena jako Zrušeno.', () => {
+    const o = orders.find(x => x.id === id);
+    if (o && o.status === 'Objednáno') {
+      o.status = 'Zrušeno'; o.cancelledAt = Date.now();
+      o.cancelledBy = NAMES[currentRole] || currentRole;
+      saveData(); renderAll();
+      showToast('Objednávka #' + id + ' zrušena', 'red');
+    }
+  });
+}
+
+function deliver(id) {
+  const o = orders.find(x => x.id === id);
+  if (!o || o.status !== 'Objednáno') return;
+  const who = document.getElementById('driver-name').value;
+  if (!who) { showToast('Nejdříve vyber své jméno', 'red'); return; }
+  o.status = 'Dovezeno'; o.deliveredAt = Date.now(); o.deliveredBy = who;
+  saveData(); renderAll();
+  showToast('Objednávka #' + id + ' – Dovezeno', 'green');
+}
+
+function undoDeliver(id) {
+  openModal('Vrátit doručení?', 'Objednávka #' + id + ' se vrátí do stavu Objednáno.', () => {
+    const o = orders.find(x => x.id === id);
+    if (o && o.status === 'Dovezeno') {
+      o.status = 'Objednáno'; o.deliveredAt = null; o.deliveredBy = null;
+      saveData(); renderAll();
+      showToast('Doručení #' + id + ' vráceno zpět', 'blue');
+    }
+  }, 'blue');
+}
+
+function writeOff(id) {
+  const o = orders.find(x => x.id === id);
+  if (!o || o.status !== 'Dovezeno') return;
+  const who = document.getElementById('account-name').value;
+  if (!who) { showToast('Nejdříve vyber své jméno', 'red'); return; }
+  o.status = 'Odepsáno'; o.writtenAt = Date.now(); o.writtenBy = who;
+  saveData(); renderAll();
+  showToast('Objednávka #' + id + ' odepsána', 'green');
+}
+
+function undoWriteOff(id) {
+  openModal('Vrátit odpis?', 'Objednávka #' + id + ' se vrátí do stavu Dovezeno.', () => {
+    const o = orders.find(x => x.id === id);
+    if (o && o.status === 'Odepsáno') {
+      o.status = 'Dovezeno'; o.writtenAt = null; o.writtenBy = null;
+      saveData(); renderAll();
+      showToast('Odpis #' + id + ' vrácen zpět', 'blue');
+    }
+  }, 'blue');
+}
+
+// ══════════════════════════════════════════
+//  RENDER HELPERS
+// ══════════════════════════════════════════
+function fmt(ts) {
+  if (!ts) return '–';
+  return new Date(ts).toLocaleString('cs-CZ', { day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+
+function badgeHtml(status) {
+  const map = { 'Objednáno':['badge-ordered','ti-clock'], 'Dovezeno':['badge-delivered','ti-truck'], 'Odepsáno':['badge-written','ti-check'], 'Zrušeno':['badge-cancelled','ti-x'] };
+  const [cls, icon] = map[status] || ['badge-written','ti-circle'];
+  return `<span class="badge ${cls}"><i class="ti ${icon}"></i>${status}</span>`;
+}
+
+function buildCard(o, actions) {
+  const meta = [
+    `<div class="meta-row"><i class="ti ti-barcode"></i><span class="meta-label">Položka</span><span class="item-code">${o.item}</span></div>`,
+    `<div class="meta-row"><i class="ti ti-stack-2"></i><span class="meta-label">Množství</span><span class="qty-pill">${o.qty} ks</span></div>`,
+    `<div class="meta-row"><i class="ti ti-clock"></i><span class="meta-label">Objednáno</span><span>${fmt(o.orderedAt)}</span></div>`,
+    o.orderedBy ? `<div class="meta-row"><i class="ti ti-user"></i><span class="meta-label">Objednal/a</span><span>${o.orderedBy}</span></div>` : '',
+    o.deliveredAt ? `<div class="meta-row"><i class="ti ti-truck"></i><span class="meta-label">Dovezeno</span><span>${fmt(o.deliveredAt)}</span></div>` : '',
+    o.deliveredBy ? `<div class="meta-row"><i class="ti ti-user"></i><span class="meta-label">Dovezl</span><span>${o.deliveredBy}</span></div>` : '',
+    o.writtenAt ? `<div class="meta-row"><i class="ti ti-check"></i><span class="meta-label">Odepsáno</span><span>${fmt(o.writtenAt)}</span></div>` : '',
+    o.writtenBy ? `<div class="meta-row"><i class="ti ti-user"></i><span class="meta-label">Odepsal/a</span><span>${o.writtenBy}</span></div>` : '',
+  ].filter(Boolean).join('');
+
+  let btns = '';
+  if (actions.deliver)      btns += `<button class="btn-full btn-full-blue" onclick="deliver(${o.id})"><i class="ti ti-truck"></i>Dovezeno – potvrdit doručení</button>`;
+  if (actions.writeOff)     btns += `<button class="btn-full btn-full-green" onclick="writeOff(${o.id})"><i class="ti ti-check"></i>Odepsáno – potvrdit odpis</button>`;
+
+  let secondRow = [];
+  if (actions.undoDeliver)  secondRow.push(`<button class="card-action-btn btn-warn" onclick="undoDeliver(${o.id})"><i class="ti ti-arrow-back-up"></i>Vrátit doručení</button>`);
+  if (actions.undoWriteOff) secondRow.push(`<button class="card-action-btn btn-warn" onclick="undoWriteOff(${o.id})"><i class="ti ti-arrow-back-up"></i>Vrátit odpis</button>`);
+  if (actions.cancel)       secondRow.push(`<button class="card-action-btn btn-danger" onclick="cancelOrder(${o.id})"><i class="ti ti-x"></i>Zrušit</button>`);
+  if (secondRow.length)     btns += `<div class="card-actions">${secondRow.join('')}</div>`;
+
+  return `<div class="order-card">
+    <div class="card-body">
+      <div class="card-top">
+        <div><div class="card-id">#${String(o.id).padStart(4,'0')} · ${o.workplace}</div><div class="card-workplace">${o.orderedBy || o.workplace}</div></div>
+        ${badgeHtml(o.status)}
+      </div>
+      <div class="card-meta">${meta}</div>
+    </div>
+    ${btns}
+  </div>`;
+}
+
+function updateBadge(role, count) {
+  const b = document.getElementById('badge-' + role);
+  if (!b) return;
+  if (count > 0) { b.textContent = count; b.style.display = 'flex'; }
+  else b.style.display = 'none';
+}
+
+// ══════════════════════════════════════════
+//  SCREEN RENDERS
+// ══════════════════════════════════════════
+function renderList(elId, list, actionsFn) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (!list.length) { el.innerHTML = `<div class="empty"><i class="ti ti-circle-check"></i><p>Žádné záznamy</p></div>`; return; }
+  el.innerHTML = list.map(o => buildCard(o, actionsFn(o))).join('');
+}
+
+function renderElektro() {
+  const list = orders.filter(o => o.workplace === 'Elektro montáž');
+  renderList('elektro-list', list, o => ({ cancel: o.status === 'Objednáno' }));
+}
+
+function renderExpedice() {
+  const list = orders.filter(o => o.workplace === 'Expedice');
+  renderList('expedice-list', list, o => ({ cancel: o.status === 'Objednáno' }));
+}
+
+function renderDriver() {
+  const list = orders.filter(o => o.status === 'Objednáno');
+  updateBadge('driver', list.length);
+  renderList('driver-list', list, () => ({ deliver: true }));
+}
+
+function renderAccount() {
+  const list = orders.filter(o => o.status === 'Dovezeno');
+  updateBadge('account', list.length);
+  renderList('account-list', list, () => ({ writeOff: true, undoDeliver: true }));
+}
+
+function renderHistory() {
+  const filter = document.getElementById('filter-status') ? document.getElementById('filter-status').value : '';
+  let list = filter ? orders.filter(o => o.status === filter) : [...orders];
+  const el = document.getElementById('stat-total'); if (el) el.textContent = orders.length;
+  const ep = document.getElementById('stat-pallets'); if (ep) ep.textContent = orders.filter(o=>o.status!=='Zrušeno').reduce((a,o)=>a+o.qty,0);
+  const ed = document.getElementById('stat-done'); if (ed) ed.textContent = orders.filter(o=>o.status==='Odepsáno').length;
+  renderList('history-list', list, o => ({ undoWriteOff: o.status === 'Odepsáno' }));
+}
+
+function renderAll() {
+  renderElektro(); renderExpedice(); renderDriver(); renderAccount(); renderHistory();
+  syncSelects(); syncPresets();
+}
+
+// ══════════════════════════════════════════
+//  PERSISTENCE
+// ══════════════════════════════════════════
+function saveData() {
+  try { localStorage.setItem('palety_kanban_v2', JSON.stringify({ orders, nextId, names: NAMES })); } catch(e) {}
+}
+function loadData() {
+  try {
+    const raw = localStorage.getItem('palety_kanban_v2');
+    if (raw) {
+      const d = JSON.parse(raw);
+      orders = d.orders || []; nextId = d.nextId || 1;
+      if (d.names) Object.assign(NAMES, d.names);
+    }
+  } catch(e) {}
+}
+
+loadData();
+syncPresets();
+</script>
+</body>
+</html>
