@@ -953,39 +953,20 @@ async function fbUpdate(path, data) {
   } catch(e) {}
 }
 
-// Realtime listener pomocí Server-Sent Events
-let sseSource = null;
-function startRealtimeSync() {
-  if (sseSource) sseSource.close();
-  sseSource = new EventSource(FB_URL + '/orders.json');
-  sseSource.addEventListener('put', e => {
-    const msg = JSON.parse(e.data);
-    if (msg.data === null) { orders = []; renderAll(); return; }
-    // Přijdou všechna data – přebudujeme pole
-    const raw = msg.data;
-    orders = Object.entries(raw).map(([fbKey, o]) => ({ ...o, fbKey }));
-    orders.sort((a, b) => b.orderedAt - a.orderedAt);
-    renderAll();
-  });
-  sseSource.addEventListener('patch', e => {
-    const msg = JSON.parse(e.data);
-    // Patch – aktualizujeme jen změněné záznamy
-    Object.entries(msg.data || {}).forEach(([fbKey, val]) => {
-      if (val === null) {
-        orders = orders.filter(o => o.fbKey !== fbKey);
-      } else {
-        const idx = orders.findIndex(o => o.fbKey === fbKey);
-        if (idx >= 0) orders[idx] = { ...orders[idx], ...val, fbKey };
-        else orders.push({ ...val, fbKey });
-      }
-    });
-    orders.sort((a, b) => b.orderedAt - a.orderedAt);
-    renderAll();
-  });
-  sseSource.onerror = () => {
-    // Při výpadku připojení zkusíme znovu za 5 sekund
-    setTimeout(startRealtimeSync, 5000);
-  };
+// Polling každé 3 sekundy místo SSE
+let pollTimer = null;
+async function startRealtimeSync() {
+  await fetchOrders();
+  pollTimer = setInterval(fetchOrders, 3000);
+}
+
+async function fetchOrders() {
+  const raw = await fbGet('/orders');
+  if (raw === null) { orders = []; }
+  else { orders = Object.entries(raw).map(([fbKey, o]) => ({ ...o, fbKey })); }
+  orders.sort((a, b) => b.orderedAt - a.orderedAt);
+  renderAll();
+  setConnectionStatus(true);
 }
 
 // Indikátor připojení
